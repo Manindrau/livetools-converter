@@ -4,6 +4,13 @@ on:
   push:
     branches: [main]
 
+# Never run two production deployments concurrently: at most one deploy job
+# runs at a time, additional pushes queue behind it. An already-running
+# production deployment is NOT cancelled (cancel-in-progress: false).
+concurrency:
+  group: livetools-converter-production-deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -14,4 +21,12 @@ jobs:
           host: 130.210.10.48
           username: ubuntu
           key: ${{ secrets.ORACLE_SSH_KEY }}
-          script: ~/deploy.sh
+          # Default is 10m (upstream appleboy/ssh-action default); run #11 was
+          # killed at 10m09s mid-build while apt installed LibreOffice.
+          # 30m covers a cold bookworm build (~11m observed) + validation + swap.
+          command_timeout: 30m
+          # Execute the deploy script maintained in THIS repository (single source
+          # of truth). Pull first so bash starts the freshly-pulled script version;
+          # the script's own `git pull` then no-ops and cannot rewrite the file
+          # while bash is reading it.
+          script: cd ~/ToolWebsite && git pull origin main && bash deploy.sh
