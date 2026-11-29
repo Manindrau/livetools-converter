@@ -13,7 +13,7 @@ const MiB = 1024 * 1024;
 // --- temp roots, limits, concurrency knobs (LIVETOOLS_TMP is a test seam; default preserves production /tmp) ---
 const TMP_ROOT = process.env.LIVETOOLS_TMP || '/tmp';
 const UPLOAD_DIR = path.join(TMP_ROOT, 'uploads');
-const UPLOAD_LIMITS = { compressPdf: 100 * MiB, convert: 50 * MiB };
+const UPLOAD_LIMITS = { compressPdf: 50 * MiB, convert: 50 * MiB };
 const LO_CONCURRENCY = 1;
 const MAX_QUEUE_WAITERS = 4;
 const TIMEOUTS = { libreOffice: 60000, pdf2docx: 120000, ghostscript: 60000 };
@@ -194,7 +194,7 @@ function makeUpload(maxBytes) {
   return multer({ dest: UPLOAD_DIR, limits: { fileSize: maxBytes } });
 }
 const uploadDefault = makeUpload(UPLOAD_LIMITS.convert); // 50 MiB (existing routes unchanged)
-const uploadCompress = makeUpload(UPLOAD_LIMITS.compressPdf); // 100 MiB
+const uploadCompress = makeUpload(UPLOAD_LIMITS.compressPdf); // 50 MiB (matches nginx client_max_body_size 50m)
 
 function trackedUpload(uploader, field) {
   const inner = uploader.single(field);

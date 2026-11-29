@@ -14,8 +14,8 @@ after(async () => { await srv.close(); });
 
 const MiB = 1024 * 1024;
 
-test('configured limits: compress 100 MiB, convert 50 MiB', () => {
-  assert.strictEqual(_internals.UPLOAD_LIMITS.compressPdf, 100 * MiB);
+test('configured limits: compress 50 MiB, convert 50 MiB', () => {
+  assert.strictEqual(_internals.UPLOAD_LIMITS.compressPdf, 50 * MiB);
   assert.strictEqual(_internals.UPLOAD_LIMITS.convert, 50 * MiB);
 });
 
@@ -45,15 +45,15 @@ test('malformed JSON body returns 400 JSON', async () => {
   assert.match(body.error, /invalid json/i);
 });
 
-test('compress-pdf rejects 100 MiB + 1 byte with 413 JSON', async () => {
+test('compress-pdf rejects 50 MiB + 1 byte with 413 JSON', async () => {
   const r = await postMultipart(srv.baseUrl, '/compress-pdf', {
-    fileSize: 100 * MiB + 1,
+    fileSize: 50 * MiB + 1,
     filename: 'big.pdf',
     fields: { targetSize: '500' }
   });
   assert.strictEqual(r.status, 413);
   const body = JSON.parse(r.body);
-  assert.match(body.error, /100 MB/);
+  assert.match(body.error, /50 MB/);
 });
 
 test('word-to-pdf rejects 50 MiB + 1 byte with 413 JSON', async () => {
@@ -77,15 +77,17 @@ test('pdf-to-word rejects 50 MiB + 1 byte with 413 JSON', async () => {
   assert.match(body.error, /50 MB/);
 });
 
-test('compress-pdf accepts 51 MiB (above convert limit, below compress limit)', async () => {
-  const targetSizeKB = 1024 * 1024; // 1 GiB target => passthrough path, no converter invoked
+test('compress-pdf rejects 51 MiB (above the 50 MB limit) with 413 JSON', async () => {
+  // Contract change (mandated): compress previously allowed up to 100 MiB;
+  // the limit is now 50 MB (matching nginx client_max_body_size 50m).
   const r = await postMultipart(srv.baseUrl, '/compress-pdf', {
     fileSize: 51 * MiB,
     filename: 'mid.pdf',
-    fields: { targetSize: String(targetSizeKB) }
+    fields: { targetSize: '1024' }
   });
-  assert.strictEqual(r.status, 200);
-  assert.match(r.headers['content-disposition'] || '', /compressed\.pdf/);
+  assert.strictEqual(r.status, 413);
+  const body = JSON.parse(r.body);
+  assert.match(body.error, /50 MB/);
 });
 
 test('upload limiter leaves no partial files behind', async () => {
