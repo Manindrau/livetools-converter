@@ -22,9 +22,17 @@ jobs:
           username: ubuntu
           key: ${{ secrets.ORACLE_SSH_KEY }}
           # Default is 10m (upstream appleboy/ssh-action default); run #11 was
-          # killed at 10m09s mid-build while apt installed LibreOffice.
-          # 30m covers a cold bookworm build (~11m observed) + validation + swap.
-          command_timeout: 30m
+          # killed at 10m09s mid-build while apt installed LibreOffice, and
+          # run #12 was killed at 30m with the build still on Step 11/12.
+          # 45m is a TEMPORARY safety margin covering the first cold build
+          # after the Dockerfile cache reordering (the reordered layer parents
+          # invalidate the server's old cache once, and the previous server
+          # cold build took almost 30m). Subsequent builds should be
+          # substantially faster because the apt/pip/npm dependency layers
+          # remain cached when GIT_SHA changes (only the trailing ENV layer
+          # is rebuilt). Revisit this value once the first post-reorder
+          # deployment has completed and steady-state build times are known.
+          command_timeout: 45m
           # Execute the deploy script maintained in THIS repository (single source
           # of truth). Pull first so bash starts the freshly-pulled script version;
           # the script's own `git pull` then no-ops and cannot rewrite the file
